@@ -180,7 +180,7 @@ When there are fewer resources than required:
 
 - **Minimal Requirements**: At minimum, you need at least 1 invigilator and 1 venue to generate a schedule, though this is not recommended for practical use. For optimal results, provide at least 2 invigilators per exam and 1 venue per exam.
 
-- **Scheduling Conflicts**: The system does not currently check for time conflicts when assigning invigilators or venues. If an invigilator or venue is assigned to multiple exams at the same time, you will need to manually resolve these conflicts.
+- **Scheduling Conflicts**: The system now checks for time conflicts when assigning invigilators and venues. It prioritizes assigning invigilators and venues that are not already booked for exams at the same time. If there are not enough available invigilators or venues for a specific time slot, the system will log warnings and fall back to using resources with conflicts as a last resort. All conflicts are logged and summarized at the end of the assignment process.
 
 ## Project Structure
 
