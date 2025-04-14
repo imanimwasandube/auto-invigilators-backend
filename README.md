@@ -55,6 +55,17 @@ python run.py
 
 4. The system will automatically generate and download a PDF with the assigned invigilators and venues
 
+#### Web Interface Details
+
+The web interface provides a simple and intuitive way to use the system:
+
+- **File Upload**: Upload your DOCX file containing the exam schedule
+- **Invigilators Input**: Enter a comma-separated list of available invigilators (e.g., "Dr. John Doe, Dr. Jane Smith")
+- **Venues Input**: Enter a comma-separated list of available venues (e.g., "D01, B310, B305")
+- **Submit Button**: Click "Generate Invigilation Schedule" to create and download the PDF
+
+The interface is designed to be responsive and works well on both desktop and mobile devices.
+
 ### API Usage
 
 The system can also be used programmatically via its API.
@@ -116,6 +127,32 @@ You can use these interfaces to explore and test the API directly in your browse
 - **Invigilators**: Comma-separated list of names (e.g., "Dr. John Doe, Dr. Jane Smith")
 - **Venues**: Comma-separated list of venue names (e.g., "D01, B310, B305")
 
+### DOCX File Format Requirements
+
+The system is designed to work with DOCX files containing exam schedules in tabular format. The file should:
+
+1. **Contain tables** with exam information
+2. **Include necessary columns** that can be identified as:
+   - Day information (e.g., "Monday 15/07/2024")
+   - Time information (e.g., "15:00-18:00")
+   - Course code information (e.g., "CS212", "IS285")
+
+The system can handle:
+- Multiple tables across multiple pages
+- Tables with varying column orders
+- Cells with multiple course codes
+- Various time formats (will be standardized to 24-hour format)
+
+#### Example Table Format
+
+| Day               | Time         | Course | ... |
+|-------------------|--------------|--------|-----|
+| Monday 15/07/2024 | 15:00-18:00  | IS285  | ... |
+| Monday 15/07/2024 | 07:30-10:30  | CS212  | ... |
+| Tuesday 16/07/2024| 11:30-14:30  | IS274  | ... |
+
+The system is flexible and can identify relevant information even if the table structure varies.
+
 ## Assignment Logic
 
 - Each exam is assigned two invigilators
@@ -132,6 +169,18 @@ When there are more invigilators or venues than needed:
 - **Excess Venues**: Only one venue is assigned per exam. If there are more venues than the total number of exams, some venues will remain unused. The system tries to balance venue usage.
 
 - **Priority System**: Both invigilators and venues are assigned based on current workload - those with fewer assignments are prioritized for new assignments, ensuring balanced distribution.
+
+### Handling Insufficient Resources
+
+When there are fewer resources than required:
+
+- **Insufficient Invigilators**: If there are fewer than 2 invigilators per exam, some invigilators will need to handle multiple exams. The system will still attempt to distribute the workload as evenly as possible, but some invigilators will necessarily have more assignments than others.
+
+- **Insufficient Venues**: If there are fewer venues than the number of exams, some venues will be used multiple times. The system will try to distribute exams across the available venues while ensuring no venue is assigned to multiple exams occurring at the same time.
+
+- **Minimal Requirements**: At minimum, you need at least 1 invigilator and 1 venue to generate a schedule, though this is not recommended for practical use. For optimal results, provide at least 2 invigilators per exam and 1 venue per exam.
+
+- **Scheduling Conflicts**: The system does not currently check for time conflicts when assigning invigilators or venues. If an invigilator or venue is assigned to multiple exams at the same time, you will need to manually resolve these conflicts.
 
 ## Project Structure
 
