@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 from app.utils.docx_processor import process_docx_file
 from app.utils.pdf_generator import generate_pdf
+from app.routes import invigilators, venues
 
 # Configure logging
 logging.basicConfig(
@@ -54,36 +55,15 @@ app = FastAPI(
     },
 )
 
+app.include_router(invigilators.router, prefix="/api", tags=["invigilators"])
+app.include_router(venues.router, prefix="/api", tags=["venues"])
+
 # Mount static files
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 
 # Create uploads directory if it doesn't exist
 os.makedirs("uploads", exist_ok=True)
 os.makedirs("results", exist_ok=True)
-
-class InvigilatorInfo(BaseModel):
-    name: str
-    department: str = "Default Department"
-    
-    class Config:
-        schema_extra = {
-            "example": {
-                "name": "Dr. John Doe",
-                "department": "Computer Science"
-            }
-        }
-    
-class VenueInfo(BaseModel):
-    name: str
-    capacity: int = 30
-    
-    class Config:
-        schema_extra = {
-            "example": {
-                "name": "B310",
-                "capacity": 35
-            }
-        }
 
 @app.get("/", response_class=HTMLResponse, summary="Get the HTML frontend",
     description="Returns the HTML frontend for the Invigilation Assignment System.")
@@ -185,8 +165,4 @@ async def process_file(
                 os.remove(temp_file_path)
                 logger.info(f"Cleaned up temporary file: {temp_file_path}")
             except Exception as e:
-                logger.warning(f"Failed to remove temporary file: {temp_file_path}, error: {str(e)}")
-
-if __name__ == "__main__":
-    import uvicorn
-    uvicorn.run("app.main:app", host="0.0.0.0", port=8000, reload=True) 
+                logger.warning(f"Failed to remove temporary file: {temp_file_path}, error: {str(e)}") 
