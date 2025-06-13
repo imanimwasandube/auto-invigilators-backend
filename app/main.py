@@ -7,6 +7,7 @@ import tempfile
 import uuid
 import logging
 from pydantic import BaseModel
+from fastapi.middleware.cors import CORSMiddleware
 
 from app.utils.docx_processor import process_docx_file
 from app.utils.pdf_generator import generate_pdf
@@ -53,6 +54,15 @@ app = FastAPI(
         "name": "MIT License",
         "url": "https://opensource.org/licenses/MIT",
     },
+)
+
+# Add CORS middleware to allow requests from any origin
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 app.include_router(invigilators.router, prefix="/api", tags=["invigilators"])
