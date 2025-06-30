@@ -394,50 +394,75 @@ def extract_exam_entries_from_nonstandard_table(doc) -> List[ExamEntry]:
     logger.info(f"Extracted {len(unique_entries_list)} unique exam entries")
     return unique_entries_list
 
+def extract_exam_entries_from_table(table) -> List[ExamEntry]:
+    """
+    Extract exam entries from a table, handling merged cells for day, time, and course.
+    """
+    entries = []
+    current_day, current_time, current_course = "", "", ""
+
+    for i, row in enumerate(table.rows):
+        # Skip header row
+        if i == 0:
+            continue
+
+        cells = row.cells
+        
+        # Day (col 0), Time (col 1), Course (col 2), Venue (col 3)
+        day_text = cells[0].text.strip()
+        time_text = cells[1].text.strip()
+        course_text = cells[2].text.strip()
+        venue_text = cells[3].text.strip()
+
+        # Handle merged cells by carrying forward the last seen value
+        if day_text:
+            current_day = day_text
+        if time_text:
+            current_time = time_text
+        if course_text:
+            current_course = course_text
+        
+        # If there's a venue, create an exam entry
+        if venue_text:
+            # Use carried-forward values for day, time, and course
+            entry = ExamEntry(
+                day=current_day,
+                time=current_time,
+                course=current_course,
+                venue=venue_text
+            )
+            entries.append(entry)
+
+    return entries
+
 def process_docx_file(file_path: str) -> List[ExamEntry]:
+    """
+    Process a DOCX file to extract exam entries from the first table found.
+    """
     try:
-        logger.info(f"Processing DOCX file: {file_path}")
         doc = docx.Document(file_path)
+        if not doc.tables:
+            logger.error("No tables found in the document")
+            raise ValueError("No tables found in the document")
+
+        table = doc.tables[0]
+        logger.info(f"Processing table with {len(table.rows)} rows and {len(table.columns)} columns")
         
-        # Log document structure
-        logger.info(f"Document has {len(doc.tables)} tables and {len(doc.paragraphs)} paragraphs")
+        # Extract entries using the new function that handles merged cells
+        exam_entries = extract_exam_entries_from_table(table)
         
-        all_exam_entries = []
-        
-        # Process all tables in the document
-        for table_idx, table in enumerate(doc.tables):
-            rows = len(table.rows)
-            cols = len(table.rows[0].cells) if rows > 0 else 0
-            logger.info(f"Table {table_idx+1} structure: {rows} rows x {cols} columns")
+        if not exam_entries:
+            logger.warning("No exam entries extracted. The table might be empty or in an unexpected format.")
+            return []
             
-            # Log first few rows to understand structure
-            for i, row in enumerate(table.rows[:min(5, rows)]):
-                row_text = [cell.text for cell in row.cells]
-                logger.info(f"Table {table_idx+1}, Row {i}: {row_text}")
-            
-            # Create a document-like object with just this table for processing
-            table_doc = type('obj', (object,), {'tables': [table]})
-            
-            # Try the non-standard extraction approach for this table
-            try:
-                table_entries = extract_exam_entries_from_nonstandard_table(table_doc)
-                logger.info(f"Extracted {len(table_entries)} entries from table {table_idx+1}")
-                all_exam_entries.extend(table_entries)
-            except Exception as e:
-                logger.warning(f"Error processing table {table_idx+1}: {str(e)}")
+        logger.info(f"Successfully extracted {len(exam_entries)} exam entries")
         
-        if not all_exam_entries:
-            logger.error("No exam entries found in the document")
-            raise ValueError("No exam entries found in the document")
-        
-        # Sort entries by date and time
-        sorted_entries = sort_entries_by_date_and_time(all_exam_entries)
-        logger.info(f"Sorted {len(sorted_entries)} entries by date and time")
-            
-        return sorted_entries
+        # Sort entries by date and time for chronological processing
+        return sort_entries_by_date_and_time(exam_entries)
+
     except Exception as e:
-        logger.exception(f"Error processing DOCX file: {str(e)}")
-        raise Exception(f"Error processing DOCX file: {str(e)}")
+        logger.exception(f"Error processing DOCX file at {file_path}")
+        raise
 
 def extract_day(text):
     """Extract day name with date from text"""

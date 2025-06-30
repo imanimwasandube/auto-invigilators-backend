@@ -104,8 +104,7 @@ async def root():
     response_description="PDF file with the invigilation schedule")
 async def process_file(
     docx_file: UploadFile = File(..., description="DOCX file containing the exam schedule"),
-    invigilators: str = Form(..., description="Comma-separated list of available invigilators (e.g., 'Dr. John Doe, Dr. Jane Smith')"),
-    venues: str = Form(..., description="Comma-separated list of available venues (e.g., 'D01, B310, B305')")
+    invigilators: str = Form(..., description="Comma-separated list of available invigilators (e.g., 'Dr. John Doe, Dr. Jane Smith')")
 ):
     logger.info(f"Processing request with file: {docx_file.filename}")
     
@@ -114,20 +113,15 @@ async def process_file(
         logger.warning(f"Invalid file type: {docx_file.filename}")
         raise HTTPException(status_code=400, detail="Only DOCX files are supported")
     
-    # Parse invigilators and venues from form input
+    # Parse invigilators from form input
     # Format: Name1, Name2, Name3
     invigilator_list = [name.strip() for name in invigilators.split(',') if name.strip()]
-    venue_list = [venue.strip() for venue in venues.split(',') if venue.strip()]
     
     logger.info(f"Invigilators provided: {len(invigilator_list)}")
-    logger.info(f"Venues provided: {len(venue_list)}")
     
     if not invigilator_list:
         logger.warning("No invigilators provided")
         raise HTTPException(status_code=400, detail="No invigilators provided")
-    if not venue_list:
-        logger.warning("No venues provided")
-        raise HTTPException(status_code=400, detail="No venues provided")
     
     # Save uploaded file - using a more Python 3.6 compatible approach
     temp_file_path = f"uploads/{uuid.uuid4()}.docx"
@@ -152,7 +146,7 @@ async def process_file(
         logger.info("Generating PDF with assignments")
         try:
             output_pdf_path = f"results/{uuid.uuid4()}.pdf"
-            generate_pdf(exam_schedule, invigilator_list, venue_list, output_pdf_path)
+            generate_pdf(exam_schedule, invigilator_list, output_pdf_path)
             logger.info(f"PDF generated successfully: {output_pdf_path}")
         except Exception as e:
             logger.exception("Error generating PDF")

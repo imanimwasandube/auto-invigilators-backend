@@ -11,162 +11,41 @@ from app.utils.docx_processor import ExamEntry
 # Set up logging
 logger = logging.getLogger(__name__)
 
-def assign_invigilators_and_venues(
+def assign_invigilators(
     exam_entries: List[ExamEntry],
-    invigilators: List[str],
-    venues: List[str]
+    invigilators: List[str]
 ) -> None:
     logger.info(f"Starting assignment process for {len(exam_entries)} exams, " 
-                f"{len(invigilators)} invigilators, and {len(venues)} venues")
+                f"{len(invigilators)} invigilators")
     
     # Dictionary to track invigilator assignments
     invigilator_assignments = {invigilator: [] for invigilator in invigilators}
     
-    # Dictionary to track venue assignments
-    venue_assignments = {venue: [] for venue in venues}
-    
-    # Dictionary to track time slots
-    # Key format: "day_time" e.g., "Monday_9:00-11:00"
-    time_slots = {}
-    
     # Process each exam entry
     for i, entry in enumerate(exam_entries):
-        logger.info(f"Processing exam {i+1}/{len(exam_entries)}: {entry.course} on {entry.day} at {entry.time}")
+        logger.info(f"Processing exam {i+1}/{len(exam_entries)}: {entry.course} at {entry.venue} on {entry.day} at {entry.time}")
         
-        # Create a time slot key for this exam
-        time_slot_key = f"{entry.day}_{entry.time}"
-        if time_slot_key not in time_slots:
-            time_slots[time_slot_key] = {
-                'invigilators': set(),
-                'venues': set()
-            }
-            
-        # Find available invigilators (those not already assigned to this time slot)
-        available_invigilators = []
-        for invig, assignments in invigilator_assignments.items():
-            # Check if this invigilator is already booked for this time slot
-            is_available = True
-            for assigned_entry in assignments:
-                if assigned_entry.day == entry.day and assigned_entry.time == entry.time:
-                    is_available = False
-                    break
-            
-            if is_available:
-                available_invigilators.append((invig, len(assignments)))
+        # Find available invigilators (those with fewest assignments so far)
+        available_invigilators = sorted(
+            invigilator_assignments.items(),
+            key=lambda x: len(x[1])
+        )
         
-        # Sort by number of assignments (fewest first)
-        available_invigilators.sort(key=lambda x: x[1])
-        
-        if len(available_invigilators) < 2:
-            logger.warning(f"Not enough available invigilators for {entry.course} on {entry.day} at {entry.time}. "
-                          f"Only {len(available_invigilators)} invigilators available.")
-            # Fall back to using any invigilators if not enough are available
-            if not available_invigilators:
-                fallback_invigilators = sorted(
-                    invigilator_assignments.items(),
-                    key=lambda x: len(x[1])
-                )
-                selected_invigilators = [invig[0] for invig in fallback_invigilators[:2]]
-                logger.warning(f"Using fallback invigilators with conflicts: {selected_invigilators}")
-            else:
-                # Use what we have available plus one more with the least assignments
-                fallback_invigilators = sorted(
-                    [(invig, len(assignments)) for invig, assignments in invigilator_assignments.items() 
-                     if invig not in [ai[0] for ai in available_invigilators]],
-                    key=lambda x: x[1]
-                )
-                selected_invigilators = [ai[0] for ai in available_invigilators]
-                if fallback_invigilators:
-                    selected_invigilators.append(fallback_invigilators[0][0])
-                    logger.warning(f"Using one invigilator with conflict: {fallback_invigilators[0][0]}")
-        else:
-            # Select first two invigilators (with fewest assignments and no time conflicts)
-            selected_invigilators = [invig[0] for invig in available_invigilators[:2]]
-            logger.info(f"Selected invigilators: {selected_invigilators}")
-        
-        # Find available venues (those not already assigned to this time slot)
-        available_venues = []
-        for venue, assignments in venue_assignments.items():
-            # Check if this venue is already booked for this time slot
-            is_available = True
-            for assigned_entry in assignments:
-                if assigned_entry.day == entry.day and assigned_entry.time == entry.time:
-                    is_available = False
-                    break
-            
-            if is_available:
-                available_venues.append((venue, len(assignments)))
-        
-        # Sort by number of assignments (fewest first)
-        available_venues.sort(key=lambda x: x[1])
-        
-        if not available_venues:
-            logger.warning(f"No available venues for {entry.course} on {entry.day} at {entry.time}. "
-                          f"Falling back to any venue.")
-            # Fall back to using any venue if none are available
-            fallback_venues = sorted(
-                venue_assignments.items(),
-                key=lambda x: len(x[1])
-            )
-            selected_venue = fallback_venues[0][0]
-            logger.warning(f"Using fallback venue with conflict: {selected_venue}")
-        else:
-            # Select first venue (with fewest assignments and no time conflicts)
-            selected_venue = available_venues[0][0]
-            logger.info(f"Selected venue: {selected_venue}")
+        # Select first two invigilators (with fewest assignments)
+        selected_invigilators = [invig[0] for invig in available_invigilators[:2]]
+        logger.info(f"Selected invigilators: {selected_invigilators}")
         
         # Update entry
-        entry.venue = selected_venue
         entry.invigilators = selected_invigilators
         
         # Update assignment trackers
         for invig in selected_invigilators:
             invigilator_assignments[invig].append(entry)
-            time_slots[time_slot_key]['invigilators'].add(invig)
-        
-        venue_assignments[selected_venue].append(entry)
-        time_slots[time_slot_key]['venues'].add(selected_venue)
     
     # Log assignment summary
     logger.info("Assignment summary:")
     for invig, assignments in invigilator_assignments.items():
         logger.info(f"Invigilator '{invig}' assigned to {len(assignments)} exams")
-    
-    for venue, assignments in venue_assignments.items():
-        logger.info(f"Venue '{venue}' used for {len(assignments)} exams")
-    
-    # Check for and log any conflicts
-    conflict_found = False
-    logger.info("Checking for scheduling conflicts:")
-    
-    for invig, assignments in invigilator_assignments.items():
-        time_slot_map = {}
-        for entry in assignments:
-            time_slot = f"{entry.day}_{entry.time}"
-            if time_slot in time_slot_map:
-                conflict_found = True
-                logger.warning(f"CONFLICT: Invigilator '{invig}' assigned to multiple exams on {entry.day} at {entry.time}:")
-                logger.warning(f"  - {time_slot_map[time_slot].course}")
-                logger.warning(f"  - {entry.course}")
-            else:
-                time_slot_map[time_slot] = entry
-    
-    for venue, assignments in venue_assignments.items():
-        time_slot_map = {}
-        for entry in assignments:
-            time_slot = f"{entry.day}_{entry.time}"
-            if time_slot in time_slot_map:
-                conflict_found = True
-                logger.warning(f"CONFLICT: Venue '{venue}' assigned to multiple exams on {entry.day} at {entry.time}:")
-                logger.warning(f"  - {time_slot_map[time_slot].course}")
-                logger.warning(f"  - {entry.course}")
-            else:
-                time_slot_map[time_slot] = entry
-    
-    if not conflict_found:
-        logger.info("No scheduling conflicts detected.")
-    else:
-        logger.warning("Scheduling conflicts detected. Manual resolution required.")
     
     return exam_entries
 
@@ -208,13 +87,12 @@ def format_time_for_display(time_str):
 def generate_pdf(
     exam_entries: List[ExamEntry],
     invigilators: List[str],
-    venues: List[str],
     output_path: str
 ) -> None:
     logger.info(f"Generating PDF at {output_path}")
     
-    # Assign invigilators and venues
-    assign_invigilators_and_venues(exam_entries, invigilators, venues)
+    # Assign invigilators
+    assign_invigilators(exam_entries, invigilators)
     
     # Create PDF document
     logger.info("Creating PDF document")
