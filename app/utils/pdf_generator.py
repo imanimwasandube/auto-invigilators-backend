@@ -31,9 +31,12 @@ def assign_invigilators(
             key=lambda x: len(x[1])
         )
         
-        # Select first two invigilators (with fewest assignments)
-        selected_invigilators = [invig[0] for invig in available_invigilators[:2]]
-        logger.info(f"Selected invigilators: {selected_invigilators}")
+        # Determine the number of invigilators needed based on the venue
+        num_invigilators_needed = 3 if entry.venue == "D01" else 2
+        
+        # Select the required number of invigilators (with the fewest assignments)
+        selected_invigilators = [invig[0] for invig in available_invigilators[:num_invigilators_needed]]
+        logger.info(f"Selected {len(selected_invigilators)} invigilators: {selected_invigilators}")
         
         # Update entry
         entry.invigilators = selected_invigilators
