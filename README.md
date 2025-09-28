@@ -200,7 +200,7 @@ auto-invigilators/
 ├── run.py                     # Application entry point
 └── README.md                  # This file
 ```
-
+"This project's goal is to meet the requirments for the COICT invigilation assignment system as a part of the Final Year Project requirments.
 ## License
 
 MIT 
